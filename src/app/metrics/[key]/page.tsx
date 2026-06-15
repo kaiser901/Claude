@@ -59,7 +59,7 @@ export default function MetricDetailPage() {
               <div>
                 <div className="text-[13px] font-medium text-ink-soft">Текущий период</div>
                 <div className="mt-1.5 flex items-center gap-3">
-                  <span className="text-[38px] font-semibold leading-none tracking-tight text-ink tnum">
+                  <span className="num text-[40px] font-semibold leading-none text-ink">
                     {formatValue(metric.current, metric.unit)}
                   </span>
                   <DeltaBadge
@@ -99,7 +99,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="text-right">
       <div className="text-[11px] uppercase tracking-wide text-ink-faint">{label}</div>
-      <div className="mt-1 text-sm font-semibold text-ink tnum">{value}</div>
+      <div className="num mt-1 text-sm font-semibold text-ink">{value}</div>
     </div>
   );
 }

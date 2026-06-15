@@ -5,15 +5,15 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Warm, premium neutral foundation
-        canvas: "#FAFAF8",
+        // Cool, premium neutral foundation (one consistent gray family)
+        canvas: "#F8F9FB",
         surface: "#FFFFFF",
         ink: {
-          DEFAULT: "#18181B",
-          soft: "#52525B",
-          faint: "#A1A1AA",
+          DEFAULT: "#15161A",
+          soft: "#5B5F6B",
+          faint: "#9CA0AC",
         },
-        line: "#ECECE8",
+        line: "#E9EAEF",
         // Refined brand accent — deep emerald, confident but calm
         brand: {
           50: "#ECFDF5",
@@ -29,25 +29,17 @@ const config: Config = {
         negative: "#DC2626",
       },
       fontFamily: {
-        sans: [
-          "ui-sans-serif",
-          "system-ui",
-          "-apple-system",
-          "Segoe UI",
-          "Roboto",
-          "Helvetica Neue",
-          "Arial",
-          "sans-serif",
-        ],
-        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+        sans: ["var(--font-geist-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: ["var(--font-geist-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       borderRadius: {
         xl: "0.875rem",
         "2xl": "1.125rem",
       },
       boxShadow: {
-        card: "0 1px 2px rgba(16,24,40,0.04), 0 1px 3px rgba(16,24,40,0.06)",
-        lift: "0 4px 16px -2px rgba(16,24,40,0.08), 0 2px 6px -2px rgba(16,24,40,0.05)",
+        // Shadows tinted with the cool neutral hue, not pure black
+        card: "0 1px 2px rgba(20,26,45,0.04), 0 1px 3px rgba(20,26,45,0.05)",
+        lift: "0 8px 28px -8px rgba(20,26,45,0.12), 0 3px 8px -4px rgba(20,26,45,0.06)",
       },
       keyframes: {
         "fade-up": {

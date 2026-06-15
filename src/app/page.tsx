@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Plus, Upload, LineChart } from "lucide-react";
 import { fetchMetrics } from "@/lib/client";
 import { type Granularity } from "@/lib/metrics/periods";
 import { DOMAIN_LABELS, type Domain } from "@/lib/metrics/registry";
@@ -29,7 +29,7 @@ export default function DashboardPage() {
         <PeriodSwitcher value={granularity} onChange={setGranularity} />
         <Link
           href="/data"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-brand-700"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-[13px] font-semibold text-white shadow-sm transition-all duration-150 hover:bg-brand-700 active:scale-[0.98]"
         >
           <Plus className="h-4 w-4" strokeWidth={2.6} />
           <span className="hidden sm:inline">Добавить</span>
@@ -45,7 +45,10 @@ export default function DashboardPage() {
 
         {isLoading && <SkeletonGrid />}
 
+        {data && data.metrics.every((m) => m.spark.every((v) => v === 0)) && <EmptyState />}
+
         {data &&
+          !data.metrics.every((m) => m.spark.every((v) => v === 0)) &&
           DOMAIN_ORDER.map((domain) => {
             const items = data.metrics.filter((m) => m.domain === domain);
             if (items.length === 0) return null;
@@ -67,6 +70,37 @@ export default function DashboardPage() {
           })}
       </div>
     </>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div className="mx-auto mt-10 max-w-lg animate-fade-up rounded-2xl border border-line bg-surface p-10 text-center shadow-card">
+      <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-brand-600">
+        <LineChart className="h-6 w-6" />
+      </div>
+      <h2 className="mt-5 text-lg font-semibold tracking-tight text-ink">Пока нет данных</h2>
+      <p className="mx-auto mt-1.5 max-w-sm text-[13.5px] leading-relaxed text-ink-soft">
+        Добавьте первую транзакцию вручную или загрузите выписку — метрики и графики
+        появятся сразу.
+      </p>
+      <div className="mt-6 flex items-center justify-center gap-2.5">
+        <Link
+          href="/data"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-[13px] font-semibold text-white shadow-sm transition-all duration-150 hover:bg-brand-700 active:scale-[0.98]"
+        >
+          <Plus className="h-4 w-4" strokeWidth={2.6} />
+          Добавить данные
+        </Link>
+        <Link
+          href="/import"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-4 py-2.5 text-[13px] font-semibold text-ink-soft transition-all duration-150 hover:bg-canvas hover:text-ink active:scale-[0.98]"
+        >
+          <Upload className="h-4 w-4" />
+          Импорт CSV
+        </Link>
+      </div>
+    </div>
   );
 }
 

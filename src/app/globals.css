@@ -10,16 +10,26 @@
   html {
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
   }
 
   body {
     @apply bg-canvas text-ink antialiased;
-    font-feature-settings: "cv02", "cv03", "cv04", "tnum";
+    font-feature-settings: "cv01", "cv03", "ss03";
   }
 
-  /* Числа выравниваем моноширинно для аккуратных таблиц/значений */
-  .tnum {
-    font-variant-numeric: tabular-nums;
+  /* Премиальный фокус-ринг для клавиатурной навигации (ссылки и кнопки;
+     у инпутов собственный фокус-стиль) */
+  a:focus-visible,
+  button:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px #fff, 0 0 0 4px theme("colors.brand.500");
+    border-radius: 8px;
+  }
+
+  ::selection {
+    background: theme("colors.brand.100");
+    color: theme("colors.brand.900");
   }
 }
 
@@ -30,10 +40,40 @@
   .scrollbar-none::-webkit-scrollbar {
     display: none;
   }
+
+  /* Числа: моноширинно, табличные цифры, плотный трекинг — «приборный» вид */
+  .num {
+    font-family: theme("fontFamily.mono");
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
-/* Тонкая сетка-подложка для «дорогого» фона */
+/* Тонкая сетка-подложка на контентной области */
 .bg-grid {
-  background-image: radial-gradient(circle at 1px 1px, rgba(24, 24, 27, 0.04) 1px, transparent 0);
-  background-size: 28px 28px;
+  background-image: radial-gradient(circle at 1px 1px, rgba(20, 26, 45, 0.035) 1px, transparent 0);
+  background-size: 30px 30px;
+}
+
+/* Зернистость поверх всего интерфейса — убирает «цифровую плоскость» */
+.grain-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0.5;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-fade-up {
+    animation: none !important;
+  }
 }
