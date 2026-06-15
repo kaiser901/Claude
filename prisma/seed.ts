@@ -19,6 +19,14 @@ const LAST_NAMES = ["Смирнов", "Иванова", "Кузнецов", "П�
 const CHANNELS = ["Сайт", "Маркетплейс", "Розница", "Телефон", "Соцсети"];
 
 async function main() {
+  // В проде сидим только пустую БД (первый деплой). Повторные деплои не трогают
+  // данные. Принудительный пересев: FORCE_SEED=1.
+  const existing = await prisma.account.findFirst();
+  if (existing && !process.env.FORCE_SEED) {
+    console.log("ℹ️  Аккаунт уже существует — пропускаю сид (FORCE_SEED=1 для пересева).");
+    return;
+  }
+
   console.log("⏳ Очистка и наполнение базы демо-данными…");
 
   await prisma.transaction.deleteMany();

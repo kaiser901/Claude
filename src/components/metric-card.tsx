@@ -15,12 +15,12 @@ export function MetricCard({ metric, index = 0 }: { metric: MetricResult; index?
     <Link
       href={`/metrics/${metric.key}`}
       style={{ animationDelay: `${Math.min(index, 12) * 35}ms` }}
-      className="group relative flex animate-fade-up flex-col overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-lift"
+      className="group relative flex animate-fade-up flex-col overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-card transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-line hover:shadow-lift active:translate-y-0 active:scale-[0.99]"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="truncate text-[13px] font-medium text-ink-soft">{metric.title}</h3>
-          <p className="mt-2 text-[26px] font-semibold leading-none tracking-tight text-ink tnum">
+          <p className="num mt-2.5 text-[27px] font-semibold leading-none text-ink">
             {formatValue(metric.current, metric.unit, metric.unit === "RUB")}
           </p>
         </div>

@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 import { CheckCircle2, PlusCircle } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Field, Input, Select, Button, Segmented } from "@/components/ui";
@@ -42,7 +43,21 @@ const orderSchema = z.object({
 type OrderForm = z.infer<typeof orderSchema>;
 
 export default function DataEntryPage() {
-  const [tab, setTab] = useState<"transaction" | "order">("transaction");
+  return (
+    <Suspense fallback={null}>
+      <DataEntryInner />
+    </Suspense>
+  );
+}
+
+function DataEntryInner() {
+  const sp = useSearchParams();
+  const paramTab = sp.get("tab") === "order" ? "order" : "transaction";
+  const [tab, setTab] = useState<"transaction" | "order">(paramTab);
+
+  const initialType = sp.get("type") === "expense" ? "expense" : "income";
+  const initialCategory = sp.get("category") ?? undefined;
+  const initialStatus = sp.get("status") ?? undefined;
 
   return (
     <>
@@ -59,7 +74,11 @@ export default function DataEntryPage() {
           />
         </div>
         <div className="animate-fade-up rounded-2xl border border-line bg-surface p-6 shadow-card sm:p-7">
-          {tab === "transaction" ? <TransactionForm /> : <OrderForm />}
+          {tab === "transaction" ? (
+            <TransactionForm initialType={initialType} initialCategory={initialCategory} />
+          ) : (
+            <OrderForm initialStatus={initialStatus} />
+          )}
         </div>
       </div>
     </>
@@ -87,10 +106,20 @@ function SuccessBanner({ text }: { text: string }) {
   );
 }
 
-function TransactionForm() {
-  const [type, setType] = useState<"income" | "expense">("income");
+function TransactionForm({
+  initialType = "income",
+  initialCategory,
+}: {
+  initialType?: "income" | "expense";
+  initialCategory?: string;
+}) {
+  const [type, setType] = useState<"income" | "expense">(initialType);
   const { done, flash } = useSubmitSuccess();
   const cats = type === "income" ? INCOME_CATS : EXPENSE_CATS;
+  const defaultCategory =
+    initialCategory && cats.some((c) => c.value === initialCategory)
+      ? initialCategory
+      : cats[0].value;
 
   const {
     register,
@@ -100,7 +129,7 @@ function TransactionForm() {
     formState: { errors, isSubmitting },
   } = useForm<TxForm>({
     resolver: zodResolver(txSchema),
-    defaultValues: { date: today(), category: "sales" },
+    defaultValues: { date: today(), category: defaultCategory },
   });
 
   const onSubmit = async (values: TxForm) => {
@@ -164,8 +193,11 @@ function TransactionForm() {
   );
 }
 
-function OrderForm() {
+function OrderForm({ initialStatus }: { initialStatus?: string }) {
   const { done, flash } = useSubmitSuccess();
+  const validStatus = ["new", "paid", "completed", "cancelled"].includes(initialStatus ?? "")
+    ? (initialStatus as OrderForm["status"])
+    : "paid";
   const {
     register,
     handleSubmit,
@@ -173,7 +205,7 @@ function OrderForm() {
     formState: { errors, isSubmitting },
   } = useForm<OrderForm>({
     resolver: zodResolver(orderSchema),
-    defaultValues: { date: today(), status: "paid" },
+    defaultValues: { date: today(), status: validStatus },
   });
 
   const onSubmit = async (values: OrderForm) => {
