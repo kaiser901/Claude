@@ -1,0 +1,105 @@
+// Prisma schema — Трекер бизнес-метрик (MVP)
+// БД: SQLite для самодостаточного MVP. Для прод-окружения (см. PRD) меняется
+// provider на "postgresql" + DATABASE_URL — модель данных остаётся той же.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Один бизнес = один аккаунт (MVP). Роли/команды заложены на будущее.
+model Account {
+  id        String   @id @default(cuid())
+  name      String
+  currency  String   @default("RUB")
+  createdAt DateTime @default(now())
+
+  transactions Transaction[]
+  orders       Order[]
+  customers    Customer[]
+  snapshots    MetricSnapshot[]
+  importJobs   ImportJob[]
+}
+
+// Финансовый леджер: приток/отток денег с категорией.
+model Transaction {
+  id        String   @id @default(cuid())
+  accountId String
+  type      String // income | expense
+  amount    Float
+  category  String
+  note      String?
+  date      DateTime
+  createdAt DateTime @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, date])
+  @@index([accountId, category])
+}
+
+// Слой продаж: заказы клиентов.
+model Order {
+  id         String   @id @default(cuid())
+  accountId  String
+  customerId String?
+  amount     Float
+  // new (ожидает оплаты -> дебиторка) | paid | completed | cancelled
+  status     String   @default("new")
+  channel    String?
+  date       DateTime
+  createdAt  DateTime @default(now())
+
+  account  Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@index([accountId, date])
+  @@index([accountId, status])
+}
+
+model Customer {
+  id             String   @id @default(cuid())
+  accountId      String
+  name           String
+  status         String   @default("active")
+  firstOrderDate DateTime?
+  createdAt      DateTime @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  orders  Order[]
+
+  @@index([accountId])
+}
+
+// Кэш агрегатов метрик по периодам.
+model MetricSnapshot {
+  id         String   @id @default(cuid())
+  accountId  String
+  metricKey  String
+  period     String // ISO-ключ периода, напр. 2026-06 / 2026-W24 / 2026-Q2
+  value      Float
+  computedAt DateTime @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, metricKey, period])
+  @@index([accountId, metricKey])
+}
+
+model ImportJob {
+  id        String   @id @default(cuid())
+  accountId String
+  source    String // csv / excel / bank / crm
+  status    String   @default("done")
+  mapping   String? // JSON маппинга колонок
+  rows      Int      @default(0)
+  createdAt DateTime @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+}
