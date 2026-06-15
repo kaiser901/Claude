@@ -3,19 +3,44 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Plus, ArrowDownLeft, ArrowUpRight } from "lucide-react";
-import { fetchMetric, fetchMetricRecords, type MetricRecord } from "@/lib/client";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  Plus,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Pencil,
+  Trash2,
+  Check,
+  X,
+} from "lucide-react";
+import {
+  fetchMetric,
+  fetchMetricRecords,
+  updateRecord,
+  deleteRecord,
+  type MetricRecord,
+} from "@/lib/client";
 import { type Granularity } from "@/lib/metrics/periods";
+import { addPresetQuery } from "@/lib/metrics/add-presets";
 import { formatValue, formatDate } from "@/lib/format";
+import { categoryLabel, orderStatusLabel } from "@/lib/labels";
 import { sentimentOf, SENTIMENT_STROKE } from "@/lib/sentiment";
 import { PeriodSwitcher } from "@/components/period-switcher";
 import { PageHeader } from "@/components/page-header";
 import { DeltaBadge } from "@/components/delta-badge";
 import { MetricChart } from "@/components/metric-chart";
+import { Input, Select, Button } from "@/components/ui";
+
+const ORDER_STATUSES = ["new", "paid", "completed", "cancelled"];
+const txCatsFor = (type?: string) =>
+  type === "income"
+    ? ["sales", "other_income"]
+    : ["cogs", "marketing", "salary", "rent", "tax", "payable", "other"];
 
 export default function MetricDetailPage() {
   const params = useParams<{ key: string }>();
+  const qc = useQueryClient();
   const [granularity, setGranularity] = useState<Granularity>("month");
 
   const { data, isLoading, isError } = useQuery({
@@ -23,10 +48,24 @@ export default function MetricDetailPage() {
     queryFn: () => fetchMetric(params.key, granularity),
   });
 
-  const records = useQuery({
+  const records = useInfiniteQuery({
     queryKey: ["metric-records", params.key, granularity],
-    queryFn: () => fetchMetricRecords(params.key, granularity),
+    queryFn: ({ pageParam }) => fetchMetricRecords(params.key, granularity, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last) => {
+      const loaded = last.offset + last.records.length;
+      return loaded < last.total ? loaded : undefined;
+    },
   });
+
+  const allRecords = records.data?.pages.flatMap((p) => p.records) ?? [];
+  const total = records.data?.pages[0]?.total ?? 0;
+
+  const onChanged = () => {
+    qc.invalidateQueries({ queryKey: ["metric", params.key] });
+    qc.invalidateQueries({ queryKey: ["metrics"] });
+    records.refetch();
+  };
 
   const metric = data?.metric;
   const sentiment = metric ? sentimentOf(metric.deltaPct, metric.higherIsBetter) : "neutral";
@@ -38,7 +77,7 @@ export default function MetricDetailPage() {
       <PageHeader title={metric?.title ?? "Метрика"} subtitle={metric?.description}>
         <PeriodSwitcher value={granularity} onChange={setGranularity} />
         <Link
-          href="/data"
+          href={`/data${addPresetQuery(params.key)}`}
           className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-[13px] font-semibold text-white shadow-sm transition-all duration-150 hover:bg-brand-700 active:scale-[0.98]"
         >
           <Plus className="h-4 w-4" strokeWidth={2.6} />
@@ -109,9 +148,9 @@ export default function MetricDetailPage() {
               <h2 className="text-sm font-semibold text-ink">Записи за период</h2>
               {records.data && (
                 <span className="text-[12px] text-ink-faint">
-                  {records.data.total > records.data.records.length
-                    ? `Показаны ${records.data.records.length} из ${records.data.total}`
-                    : `Всего: ${records.data.total}`}
+                  {total > allRecords.length
+                    ? `Показаны ${allRecords.length} из ${total}`
+                    : `Всего: ${total}`}
                 </span>
               )}
             </div>
@@ -127,11 +166,11 @@ export default function MetricDetailPage() {
               </div>
             )}
 
-            {records.data && records.data.records.length === 0 && (
+            {records.data && allRecords.length === 0 && (
               <div className="px-6 py-10 text-center">
                 <p className="text-[13.5px] text-ink-soft">За этот период записей нет.</p>
                 <Link
-                  href="/data"
+                  href={`/data${addPresetQuery(params.key)}`}
                   className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-brand-700 hover:text-brand-600"
                 >
                   <Plus className="h-4 w-4" />
@@ -140,12 +179,24 @@ export default function MetricDetailPage() {
               </div>
             )}
 
-            {records.data && records.data.records.length > 0 && (
+            {allRecords.length > 0 && (
               <ul className="divide-y divide-line">
-                {records.data.records.map((r) => (
-                  <RecordRow key={r.id} record={r} />
+                {allRecords.map((r) => (
+                  <RecordRow key={r.id} record={r} onChanged={onChanged} />
                 ))}
               </ul>
+            )}
+
+            {records.hasNextPage && (
+              <div className="border-t border-line p-3 text-center">
+                <button
+                  onClick={() => records.fetchNextPage()}
+                  disabled={records.isFetchingNextPage}
+                  className="rounded-lg px-4 py-2 text-[13px] font-semibold text-brand-700 transition-colors hover:bg-brand-50 disabled:opacity-50"
+                >
+                  {records.isFetchingNextPage ? "Загрузка…" : "Показать ещё"}
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -154,7 +205,18 @@ export default function MetricDetailPage() {
   );
 }
 
-function RecordRow({ record }: { record: MetricRecord }) {
+function RecordRow({ record, onChanged }: { record: MetricRecord; onChanged: () => void }) {
+  const [mode, setMode] = useState<"view" | "edit" | "confirmDelete">("view");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // editable fields
+  const [amount, setAmount] = useState(String(record.amount));
+  const [date, setDate] = useState(record.date.slice(0, 10));
+  const [category, setCategory] = useState(record.category ?? "");
+  const [status, setStatus] = useState(record.status ?? "");
+  const [extra, setExtra] = useState(record.note ?? record.channel ?? "");
+
   const sign = record.direction === "in" ? "+" : record.direction === "out" ? "−" : "";
   const color =
     record.direction === "in"
@@ -163,8 +225,122 @@ function RecordRow({ record }: { record: MetricRecord }) {
         ? "text-negative"
         : "text-ink";
 
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const data: Record<string, unknown> =
+        record.entity === "transaction"
+          ? { amount, date, category, note: extra || null }
+          : { amount, date, status, channel: extra || null };
+      await updateRecord(record.entity, record.id, data);
+      setMode("view");
+      onChanged();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    try {
+      await deleteRecord(record.entity, record.id);
+      onChanged();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+      setMode("view");
+    }
+  };
+
+  if (mode === "edit") {
+    return (
+      <li className="bg-canvas/60 px-6 py-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <label className="block">
+            <span className="mb-1 block text-[11px] font-medium text-ink-faint">Сумма, ₽</span>
+            <Input
+              type="number"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="py-2 text-[13px]"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-[11px] font-medium text-ink-faint">Дата</span>
+            <Input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="py-2 text-[13px]"
+            />
+          </label>
+          {record.entity === "transaction" ? (
+            <label className="block">
+              <span className="mb-1 block text-[11px] font-medium text-ink-faint">Категория</span>
+              <Select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="py-2 text-[13px]"
+              >
+                {txCatsFor(record.type).map((c) => (
+                  <option key={c} value={c}>
+                    {categoryLabel(c)}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          ) : (
+            <label className="block">
+              <span className="mb-1 block text-[11px] font-medium text-ink-faint">Статус</span>
+              <Select
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+                className="py-2 text-[13px]"
+              >
+                {ORDER_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {orderStatusLabel(s)}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+          <label className="block">
+            <span className="mb-1 block text-[11px] font-medium text-ink-faint">
+              {record.entity === "transaction" ? "Комментарий" : "Канал"}
+            </span>
+            <Input
+              value={extra}
+              onChange={(e) => setExtra(e.target.value)}
+              className="py-2 text-[13px]"
+            />
+          </label>
+        </div>
+        {error && <p className="mt-2 text-[12px] text-negative">{error}</p>}
+        <div className="mt-3 flex items-center gap-2">
+          <Button onClick={save} disabled={busy} className="px-3 py-2 text-[13px]">
+            <Check className="h-4 w-4" />
+            {busy ? "Сохранение…" : "Сохранить"}
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => setMode("view")}
+            disabled={busy}
+            className="px-3 py-2 text-[13px]"
+          >
+            <X className="h-4 w-4" />
+            Отмена
+          </Button>
+        </div>
+      </li>
+    );
+  }
+
   return (
-    <li className="flex items-center gap-4 px-6 py-3.5 transition-colors hover:bg-canvas">
+    <li className="group flex items-center gap-4 px-6 py-3.5 transition-colors hover:bg-canvas">
       <div
         className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${
           record.direction === "in"
@@ -186,13 +362,51 @@ function RecordRow({ record }: { record: MetricRecord }) {
         <div className="truncate text-[13.5px] font-medium text-ink">{record.title}</div>
         {record.sub && <div className="truncate text-[12px] text-ink-faint">{record.sub}</div>}
       </div>
-      <div className="num shrink-0 text-right text-[13.5px] font-semibold tabular-nums">
-        <span className={color}>
-          {sign}
-          {formatValue(record.amount, "RUB")}
-        </span>
-        <div className="text-[11px] font-normal text-ink-faint">{formatDate(record.date)}</div>
-      </div>
+
+      {mode === "confirmDelete" ? (
+        <div className="flex items-center gap-2">
+          <span className="text-[12px] text-ink-soft">Удалить?</span>
+          <button
+            onClick={remove}
+            disabled={busy}
+            className="rounded-lg bg-negative px-2.5 py-1.5 text-[12px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+          >
+            Да
+          </button>
+          <button
+            onClick={() => setMode("view")}
+            className="rounded-lg border border-line px-2.5 py-1.5 text-[12px] font-semibold text-ink-soft hover:bg-canvas"
+          >
+            Нет
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="num shrink-0 text-right text-[13.5px] font-semibold tabular-nums">
+            <span className={color}>
+              {sign}
+              {formatValue(record.amount, "RUB")}
+            </span>
+            <div className="text-[11px] font-normal text-ink-faint">{formatDate(record.date)}</div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+            <button
+              onClick={() => setMode("edit")}
+              aria-label="Редактировать"
+              className="grid h-7 w-7 place-items-center rounded-lg text-ink-faint hover:bg-zinc-100 hover:text-ink"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+            <button
+              onClick={() => setMode("confirmDelete")}
+              aria-label="Удалить"
+              className="grid h-7 w-7 place-items-center rounded-lg text-ink-faint hover:bg-red-50 hover:text-negative"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </>
+      )}
     </li>
   );
 }
