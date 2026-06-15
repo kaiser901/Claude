@@ -25,3 +25,19 @@ export function fetchMetric(
 ): Promise<{ granularity: Granularity; points: number; metric: MetricResult }> {
   return getJSON(`/api/metrics/${key}?granularity=${granularity}`);
 }
+
+export interface MetricRecord {
+  id: string;
+  date: string;
+  title: string;
+  sub: string | null;
+  amount: number;
+  direction: "in" | "out" | "neutral";
+}
+
+export function fetchMetricRecords(
+  key: string,
+  granularity: Granularity,
+): Promise<{ records: MetricRecord[]; total: number }> {
+  return getJSON(`/api/metrics/${key}/records?granularity=${granularity}`);
+}
